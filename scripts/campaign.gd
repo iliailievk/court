@@ -61,6 +61,11 @@ var warning: Warning:
 	get:
 		return WARNINGS.get(turn, Warning.NONE) if status == Status.COURT else Warning.NONE
 
+# Scenario flags and interaction history belong to this route only.
+var opportunities: Dictionary[StringName, bool] = {}
+var pursued_leads: Array[StringName] = []
+var submissions: Dictionary[StringName, String] = {}
+
 # Missing ties have no assigned tier. Conditions can involve more than two people.
 var relationships: Array[Relationship] = []
 var access: Array[Condition] = []

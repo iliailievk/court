@@ -14,6 +14,15 @@ enum Tier { HOSTILE, WARY, NEUTRAL, RECEPTIVE, TRUSTED }
 const WARNINGS := {11: Warning.REIGN_APPROACHING_END, 15: Warning.FINAL_REMINDER}
 
 
+# Content systems supply IDs for the current month's player-visible items.
+class Briefing:
+	var assignments: Array[StringName] = []
+	var petitions: Array[StringName] = []
+	var invitations: Array[StringName] = []
+	var deadlines: Array[StringName] = []
+	var known_changes: Array[StringName] = []
+
+
 class Relationship:
 	var source_id: StringName
 	var target_id: StringName
@@ -37,6 +46,7 @@ class Condition:
 var court: Court
 var route: Route
 var player_id: StringName
+var briefing := Briefing.new()
 var turn := 1
 var phase := Phase.BRIEFING
 var status := Status.COURT
@@ -76,15 +86,60 @@ func _init(shared_court: Court, selected_route: Route):
 			funds = 2
 
 
-# The later resolver calls this only after applying all delayed consequences.
+func _in_phase(expected: Phase) -> bool:
+	return status == Status.COURT and phase == expected
+
+
+func begin_player_actions() -> bool:
+	if not _in_phase(Phase.BRIEFING):
+		return false
+	phase = Phase.PLAYER_ACTIONS
+	return true
+
+
+# Check the original type before GDScript can truncate a fractional cost.
+func consume_action(cost: Variant = 1) -> bool:
+	if not _in_phase(Phase.PLAYER_ACTIONS) or typeof(cost) != TYPE_INT:
+		return false
+	if cost <= 0 or cost > actions_remaining:
+		return false
+	actions_remaining -= int(cost)
+	return true
+
+
+# Explicit even at zero so the final interaction can complete before resolution.
+func end_player_actions() -> bool:
+	if not _in_phase(Phase.PLAYER_ACTIONS):
+		return false
+	actions_remaining = 0
+	phase = Phase.COURT_RESOLUTION
+	return true
+
+
+# Future resolvers complete their work before calling the corresponding finish method.
+func finish_court_resolution() -> bool:
+	if not _in_phase(Phase.COURT_RESOLUTION):
+		return false
+	phase = Phase.NPC_ACTIVITY
+	return true
+
+
+func finish_npc_activity() -> bool:
+	if not _in_phase(Phase.NPC_ACTIVITY):
+		return false
+	phase = Phase.CONSEQUENCES
+	return true
+
+
 func finish_month() -> bool:
-	if status != Status.COURT or phase != Phase.CONSEQUENCES:
+	if not _in_phase(Phase.CONSEQUENCES):
 		return false
 	if turn == FINAL_MONTH:
 		status = Status.SUCCESSION
 		actions_remaining = 0
 	else:
 		turn += 1
+		briefing = Briefing.new()
 		phase = Phase.BRIEFING
 		actions_remaining = MONTHLY_ACTIONS
 		funds += monthly_income
